@@ -1,14 +1,12 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+pub mod error;
+pub mod paths;
+pub mod settings;
+pub mod store;
+
+pub use error::{Result, SettingsError};
+pub use paths::{default_settings_path, default_vault_path};
+pub use settings::{Settings, Theme};
+pub use store::SettingsStore;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+mod tests;
