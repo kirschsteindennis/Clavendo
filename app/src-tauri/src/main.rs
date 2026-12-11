@@ -4,7 +4,7 @@
 mod commands;
 mod state;
 
-use app_settings::{Settings, SettingsStore}
+use app_settings::{Settings, SettingsStore};
 use state::AppState;
 
 fn main() {
