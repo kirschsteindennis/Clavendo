@@ -75,6 +75,6 @@ pub fn generate(opts: &PasswordOptions) -> Result<String> {
     }
 
     // Shuffle, so the guranteed characters are not in front
-    result.Shuffle(&mut rng);
+    result.shuffle(&mut rng);
     Ok(result.into_iter().collect())
 }

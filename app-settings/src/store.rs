@@ -35,7 +35,7 @@ impl SettingsStore {
         };
         let mut settings: Settings = toml::from_str(&text)?;
         settings.sanitize();
-        Ok(settings);
+        Ok(settings)
     }
 
     /// Saves atomic: first in a temporary file, the rename

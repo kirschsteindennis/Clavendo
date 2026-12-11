@@ -6,16 +6,16 @@ use zeroize::Zeroizing;
 use crate::crypto::{
     self, derive_key, random_bytes, KdfParams, KEY_LEN, NONCE_LEN, SALT_LEN,
 };
-use crate::error::{Result, VaultError}
+use crate::error::{Result, VaultError};
 use crate::model::{Entry, VaultData};
 
-const Magic: &[u8, 4] = b"RPWM";
+const MAGIC: &[u8; 4] = b"RPWM";
 const VERSION: u8 = 1;
 const HEADER_LEN: usize = 4 + 1 + 12 + SALT_LEN + NONCE_LEN;    // = 57
 const TAG_LEN: usize = 16;
 
 // Limits, so a manipulated file cannot request unlimited RAM/CPU
-const MAX_M_COST_KIB: u32 = 1024 * 1024     // 1 GiB
+const MAX_M_COST_KIB: u32 = 1024 * 1024;     // 1 GiB
 const MAX_T_COST: u32 = 20;
 const MAX_P_COST: u32 = 16;
 
@@ -64,7 +64,7 @@ impl Vault {
         // The complete header serves as AAD: Manipulation will be revealed on decryption
         let ciphertext = crypto::encrypt(&self.key, &nonce, &out, &plaintext)?;
         out.extend_from_slice(&ciphertext);
-        Ok(out);
+        Ok(out)
     }
 
     pub fn from_bytes(bytes: &[u8], master_password: &str) -> Result<Self> {
@@ -86,7 +86,7 @@ impl Vault {
             t_cost: read_u32(9..13),
             p_cost: read_u32(13..17),
         };
-        if (kdf.m_cost_kib > MAX_M_COST_KIB || kdf.t_cost > MAX_T_COST || kdf.p_cost > MAX_P_COST) {
+        if kdf.m_cost_kib > MAX_M_COST_KIB || kdf.t_cost > MAX_T_COST || kdf.p_cost > MAX_P_COST {
             return Err(VaultError::InvalidFormat("Not plausible KDF-Params"));
         }
 
@@ -156,7 +156,7 @@ impl Vault {
             .filter(|e| {
                 e.title.to_lowercase().contains(&q)
                     || e.username.to_lowercase().contains(&q)
-                    || u.urls.iter().any(|u| u.to_lowercase().contains(&q))
+                    || e.urls.iter().any(|u| u.to_lowercase().contains(&q))
             })
             .collect()
     }

@@ -57,7 +57,7 @@ impl Settings {
     pub fn effective_vault_path(&self) -> Result<PathBuf> {
         match &self.vault_path {
             Some(p) => Ok(p.clone()),
-            None => default_vault_path,
+            None => default_vault_path(),
         }
     }
 }

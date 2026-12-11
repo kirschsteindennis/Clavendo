@@ -16,7 +16,7 @@ pub const KEY_LEN: usize = 32;
 /// to increase them later on, without breaking older files
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KdfParams {
-    pub m_const-kib: u32,    // Memory requirement in KiB
+    pub m_cost_kib: u32,    // Memory requirement in KiB
     pub t_cost: u32,         // Loops
     pub p_cost: u32,         // Parallelity
 }
@@ -32,7 +32,7 @@ impl Default for KdfParams {
 }
 
 /// Cryptografic secure random bits from the os
-pub fn random_bytes<const N: usize>() -> [u8, N] {
+pub fn random_bytes<const N: usize>() -> [u8; N] {
     let mut buf = [0u8; N];
     OsRng.fill_bytes(&mut buf);
     buf
@@ -51,7 +51,7 @@ pub fn derive_key(
 
     let mut key = Zeroizing::new([0u8; KEY_LEN]);
     argon2
-        .hash_password_info(password.as_bytes(), salt, &mut key[..])
+        .hash_password_into(password.as_bytes(), salt, &mut key[..])
         .map_err(|e| VaultError::Crypto(e.to_string()))?;
     Ok(key)
 }
@@ -66,7 +66,7 @@ pub fn encrypt(
     let cipher = XChaCha20Poly1305::new_from_slice(key)
         .map_err(|e| VaultError::Crypto(e.to_string()))?;
     cipher
-        .encrypt(XNonce::form_slice(nonce), Payload { msg: plaintext, aad })
+        .encrypt(XNonce::from_slice(nonce), Payload { msg: plaintext, aad })
         .map_err(|_| VaultError::Crypto("Encryption failed".into()))
 }
 
