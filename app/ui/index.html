@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clavendo</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <!-- ===== First Start: Create Vault ===== -->
+    <section id="screen-setup" class="auth" hidden>
+      <div class="auth-card">
+        <div class="auth-icon">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>
+        </div>
+        <h1>Welcome</h1>
+        <p class="lead">Choose a Master Password. It secures all of your passwords and <strong>cannot be restored</strong>.</p>
+        <form id="form-setup">
+          <div class="group">
+            <input id="setup-pw" type="password" placeholder="Masterpasswort (mind. 12 Zeichen)" autocomplete="new-password" required />
+            <input id="setup-pw2" type="password" placeholder="Masterpasswort wiederholen" autocomplete="new-password" required />
+          </div>
+          <button type="submit" id="btn-setup" class="primary wide">Create Vault</button>
+        </form>
+        <p id="setup-error" class="error"></p>
+        <p class="hint">Saving Path: <span id="path-setup"></span></p>
+      </div>
+    </section>
+
+    <!-- ===== Vault exists: unlock ===== -->
+    <section id="screen-unlock" class="auth" hidden>
+      <div class="auth-card">
+        <div class="auth-icon">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>
+        </div>
+        <h1>Unlock Vault</h1>
+        <form id="form-unlock">
+          <div class="group">
+            <input id="unlock-pw" type="password" placeholder="Masterpasswort" autocomplete="current-password" required />
+          </div>
+          <button type="submit" id="btn-unlock" class="primary wide">Unlock</button>
+        </form>
+        <p id="unlock-error" class="error"></p>
+        <p class="hint">Saving Path: <span id="path-unlock"></span></p>
+      </div>
+    </section>
+
+    <!-- ===== Main View ===== -->
+    <section id="screen-main" class="app" hidden>
+      <nav class="sidebar">
+        <h2 class="brand">Clavendo</h2>
+
+        <button class="nav-item active" data-filter="all" type="button">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>
+          All
+        </button>
+        <button class="nav-item" data-filter="web" type="button">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>
+          Websites
+        </button>
+        <button class="nav-item" data-filter="app" type="button">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
+          Apps
+        </button>
+
+        <div class="spacer"></div>
+
+        <button id="nav-settings" class="nav-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+          Settings
+        </button>
+        <button id="btn-lock" class="nav-item" type="button">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>
+          Lock
+        </button>
+      </nav>
+
+      <!-- View: Entries -->
+      <div id="view-entries" class="view">
+        <div class="list-pane">
+          <div class="list-toolbar">
+            <input id="search" class="search" type="search" placeholder="Suchen" />
+            <button id="btn-new" class="icon-btn" type="button" title="Neuer Eintrag">+</button>
+          </div>
+          <ul id="entry-list"></ul>
+        </div>
+
+        <main class="detail-pane">
+          <form id="form-entry">
+            <div class="detail-head">
+              <div id="detail-avatar" class="avatar large">+</div>
+              <h2 id="detail-heading">New Entry</h2>
+            </div>
+
+            <div class="card">
+              <div class="field">
+                <label for="f-title">Title</label>
+                <input id="f-title" class="input" type="text" placeholder="z. B. GitHub" />
+              </div>
+              <div class="field">
+                <label for="f-urls">Website / App</label>
+                <input id="f-urls" class="input" type="text" placeholder="github.com, Steam" />
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="field">
+                <label for="f-username">Username</label>
+                <div class="field-value">
+                  <input id="f-username" class="input" type="text" autocomplete="off" />
+                  <button id="btn-copy-user" class="link" type="button">Copy</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="f-password">Password</label>
+                <div class="field-value">
+                  <input id="f-password" class="input" type="password" autocomplete="off" />
+                  <button id="btn-toggle" class="link" type="button">Show</button>
+                  <button id="btn-copy-pw" class="link" type="button">Copy</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="field">
+                <label for="gen-length">Length</label>
+                <div class="field-value">
+                  <input id="gen-length" type="range" min="8" max="64" value="20" />
+                  <output id="gen-length-label" class="length-out">20</output>
+                </div>
+              </div>
+              <div class="field">
+                <label for="gen-symbols">Extra Characters</label>
+                <input id="gen-symbols" type="checkbox" checked />
+              </div>
+              <div class="field">
+                <label for="gen-ambiguous">Avoid ambigous Characters</label>
+                <input id="gen-ambiguous" type="checkbox" />
+              </div>
+              <div class="field">
+                <button id="btn-generate" class="link" type="button">Generate Secure Password</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="field stacked">
+                <label for="f-notes">Notes</label>
+                <textarea id="f-notes" class="input" rows="3"></textarea>
+              </div>
+            </div>
+
+            <p id="entry-error" class="error"></p>
+            <div class="actions">
+              <button type="submit" class="primary">Save</button>
+              <button id="btn-delete" class="danger" type="button" hidden>Delete</button>
+            </div>
+          </form>
+        </main>
+      </div>
+
+      <!-- View: Settings -->
+      <div id="view-settings" class="view" hidden>
+        <div class="settings-inner">
+          <h2>Settings</h2>
+
+          <h3 class="section-title">Vault</h3>
+          <div class="card">
+            <div class="field stacked">
+              <span class="label">Saving</span>
+              <code id="set-path"></code>
+            </div>
+            <div class="field">
+              <button id="btn-move" class="link" type="button">Copy vault to another folder …</button>
+            </div>
+            <div class="field">
+              <button id="btn-use" class="link" type="button">Use existing Vault …</button>
+            </div>
+          </div>
+          <p class="footnote">For the Sync you can put the vault into a Cloud-Folder. While copying the old file stays as Backup. After that, the Vault needs to be unlocked again.</p>
+
+          <h3 class="section-title">Security</h3>
+          <div class="card">
+            <div class="field">
+              <label for="set-autolock">Lock automatically after (minutes)</label>
+              <input id="set-autolock" class="input narrow" type="number" min="1" max="1440" />
+            </div>
+            <div class="field">
+              <label for="set-clipboard">Clear Clipboard after (seconds)</label>
+              <input id="set-clipboard" class="input narrow" type="number" min="5" max="300" />
+            </div>
+          </div>
+          <p class="footnote">This values are saved and handled later on.</p>
+
+          <h3 class="section-title">Theme</h3>
+          <div class="card">
+            <div class="field">
+              <label for="set-theme">Theme</label>
+              <select id="set-theme" class="input narrow">
+                <option value="system">System</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </div>
+          </div>
+
+          <p id="settings-msg"></p>
+          <button id="btn-save-settings" class="primary" type="button">Save</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="toast" class="toast" hidden></div>
+  </body>
+</html>

@@ -1,0 +1,3 @@
+/target
+*.rpwm
+/app/src-tauri/gen
