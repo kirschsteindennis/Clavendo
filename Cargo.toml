@@ -1,5 +1,5 @@
 [workspace]
-members = ["vault-core", "app-settings", "app/src-tauri"]
+members = ["vault-core", "app-settings", "app/src-tauri", "browser-link", "browser-host"]
 resolver = "2"
 
 # Dependencies will be optimized even in Debug-Mode.
