@@ -29,6 +29,10 @@ fn main() {
             commands::save_entry,
             commands::delete_entry,
             commands::generate_password,
+            commands::get_settings,
+            commands::save_preferences,
+            commands::move_vault,
+            commands::use_vault_file
         ])
         .run(tauri::generate_context!())
         .expect("Error while starting the App");

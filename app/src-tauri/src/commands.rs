@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 use uuid::Uuid;
 use vault_core::{generate, Entry, PasswordOptions, Vault};
+use app_settings::{Settings, SettingsStore, Theme};
 
 use crate::state::AppState;
 
@@ -253,4 +254,113 @@ pub async fn generate_password(options: GenOptions) -> Result<String, String> {
         avoid_ambiguous: options.avoid_ambiguous,
     })
     .map_err(err)
+}
+
+// === Settings ===
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsView {
+    vault_path: String,
+    auto_lock_minutes: u32,
+    clipboard_clear_seconds: u32,
+    theme: Theme,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Preferences {
+    auto_lock_minutes: u32,
+    clipboard_clear_seconds: u32,
+    theme: Theme,
+}
+
+fn settings_view(s: &Settings) -> Result<SettingsView, String> {
+    Ok(SettingsView {
+        vault_path: s.effective_vault_path().map_err(err)?.display().to_string(),
+        auto_lock_minutes: s.auto_lock_minutes,
+        clipboard_clear_seconds: s.clipboard_clear_seconds,
+        theme: s.theme,
+    })
+}
+
+/// Writes the Settings directly to the disk
+fn persist(settings: &Settings) -> Result<(), String> {
+    SettingsStore::at_default_location()
+        .map_err(err)?
+        .save(settings)
+        .map_err(err)
+}
+
+/// Sets a new temporary Vault-Path. The Vault will be locked, cause the
+/// unlocked content belongs to the old file
+fn apply_vault_path(state: &AppState, new_path: PathBuf) -> Result<SettingsView, String> {
+    *lock(&state.vault)? = None;
+    let mut settings = lock(&state.settings)?;
+    settings.vault_path = Some(new_path);
+    persist(&settings)?;
+    settings_view(&settings)
+}
+
+#[tauri::command]
+pub async fn get_settings(state: State<'_, AppState>) -> Result<SettingsView, String> {
+    let settings = lock(&state.settings)?;
+    settings_view(&settings)
+}
+
+#[tauri::command]
+pub async fn save_preferences(
+    prefs: Preferences,
+    state: State<'_, AppState>,
+) -> Result<SettingsView, String> {
+    let mut settings = lock(&state.settings)?;
+    settings.auto_lock_minutes = prefs.auto_lock_minutes;
+    settings.clipboard_clear_seconds = prefs.clipboard_clear_seconds;
+    settings.theme = prefs.theme;
+    settings.sanitize(); // forces reasonable limits
+    persist(&settings)?;
+    settings_view(&settings)
+}
+
+/// Copies the vault to another folder and uses the copy from there on.
+/// The ols stays on choice (Backup Copy).
+#[tauri::command]
+pub async fn move_vault(
+    folder: String,
+    state: State<'_, AppState>,
+) -> Result<SettingsView, String> {
+    let old = vault_path(&state)?;
+    let file_name = old
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_else(|| "vault.rpwm".into());
+    let new = PathBuf::from(folder).join(file_name);
+
+    if new == old {
+        return Err("The Vault is already in this folder.".into());
+    }
+    if new.exists() {
+        return Err(
+            "In this folder is another file with this name. \
+             Use „Use existing Vault“, to open it."
+                .into(),
+        );
+    }
+    if old.exists() {
+        fs::copy(&old, &new).map_err(err)?;
+    }
+    apply_vault_path(&state, new)
+}
+
+/// Uses an existing Vault-File, e.g. copied from another device.
+#[tauri::command]
+pub async fn use_vault_file(
+    file: String,
+    state: State<'_, AppState>,
+) -> Result<SettingsView, String> {
+    let path = PathBuf::from(file);
+    if !path.is_file() {
+        return Err("Die ausgewählte Datei existiert nicht.".into());
+    }
+    apply_vault_path(&state, path)
 }

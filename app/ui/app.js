@@ -1,17 +1,27 @@
-// Acces to Rust-Commands (thanks to "withGlobalTauri": true)
+// Zugriff auf Rust-Befehle und das Dialog-Plugin (dank "withGlobalTauri": true)
 const { invoke } = window.__TAURI__.core;
+const { open } = window.__TAURI__.dialog;
 
 const $ = (id) => document.getElementById(id);
 const SCREENS = ["setup", "unlock", "main"];
 
-let currentId = null;     // null = new, not saved Entry
-let deleteArmed = false;  // for double-click-confirmation at deleting
+let currentId = null;     // null = new, not saved entry
+let deleteArmed = false;  // Two-Click-Confirmation at deleting
+let allEntries = [];      // last loaded List from Backend (without passwords)
+let filter = "all";       // "all" | "web" | "app"
 
 // === Helper Functions ===
 
 function showScreen(name) {
-  for (const s of SCREENS) {
-    $(`screen-${s}`).hidden = s !== name;
+  for (const s of SCREENS) $(`screen-${s}`).hidden = s !== name;
+}
+
+function showView(name) {
+  $("view-entries").hidden = name !== "entries";
+  $("view-settings").hidden = name !== "settings";
+  $("nav-settings").classList.toggle("active", name === "settings");
+  for (const btn of document.querySelectorAll("[data-filter]")) {
+    btn.classList.toggle("active", name === "entries" && btn.dataset.filter === filter);
   }
 }
 
@@ -19,7 +29,7 @@ function setText(id, text) {
   $(id).textContent = text ?? "";
 }
 
-/// Locks a button, while an (prob. slow) Action runs
+/// Locks a Button, if a (prob. slow) Action runs
 async function busy(button, action) {
   button.disabled = true;
   try {
@@ -29,9 +39,39 @@ async function busy(button, action) {
   }
 }
 
+/// "system" removes the Attribute, the the OS decides
+function applyTheme(theme) {
+  const root = document.documentElement;
+  if (theme === "light" || theme === "dark") {
+    root.setAttribute("data-theme", theme);
+  } else {
+    root.removeAttribute("data-theme");
+  }
+}
+
+/// From the Title a hard coded color will be chosen (same Title = same color).
+function hueOf(text) {
+  let h = 0;
+  for (const ch of text) h = (h * 31 + ch.codePointAt(0)) % 360;
+  return h;
+}
+
+function paintAvatar(el, title) {
+  const t = title.trim();
+  el.textContent = t ? Array.from(t)[0].toUpperCase() : "+";
+  el.style.background = t ? `hsl(${hueOf(t)} 55% 48%)` : "";
+}
+
+function toUInt(value) {
+  return Math.max(0, Math.round(Number(value)) || 0);
+}
+
 // === Start ===
 
 async function init() {
+  const settings = await invoke("get_settings");
+  applyTheme(settings.theme);
+
   const status = await invoke("get_status");
   setText("path-setup", status.vaultPath);
   setText("path-unlock", status.vaultPath);
@@ -49,11 +89,23 @@ async function init() {
 
 async function enterMain() {
   showScreen("main");
+  filter = "all";
+  showView("entries");
   newEntry();
   await refreshList();
 }
 
-// === Setup and Unlocking ===
+/// Cleans up the UI and restarts (after Locking or Path Change).
+async function resetToStart() {
+  allEntries = [];
+  currentId = null;
+  newEntry(); // also removes the Password from the form
+  $("entry-list").replaceChildren();
+  $("search").value = "";
+  await init();
+}
+
+// === Setup, Unlock, Lock ===
 
 $("form-setup").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -90,31 +142,72 @@ $("form-unlock").addEventListener("submit", async (ev) => {
 
 $("btn-lock").addEventListener("click", async () => {
   await invoke("lock_vault");
-  newEntry(); // Form Values (inkl. Password) removed from UI
-  $("entry-list").replaceChildren();
-  $("search").value = "";
-  showScreen("unlock");
-  $("unlock-pw").focus();
+  await resetToStart();
 });
 
-// ---------- Liste ----------
+// === Navigation ===
+
+for (const btn of document.querySelectorAll("[data-filter]")) {
+  btn.addEventListener("click", () => {
+    filter = btn.dataset.filter;
+    showView("entries");
+    renderList();
+  });
+}
+
+$("nav-settings").addEventListener("click", async () => {
+  await loadSettingsForm();
+  showView("settings");
+});
+
+// === List ===
+
+function matchesFilter(entry) {
+  // A "Website" has an URL with a dot as a minimum. An App just the Name without dot.
+  const isWeb = entry.urls.some((u) => u.includes("."));
+  if (filter === "web") return isWeb;
+  if (filter === "app") return entry.urls.length > 0 && !isWeb;
+  return true;
+}
 
 async function refreshList() {
-  const entries = await invoke("list_entries", { query: $("search").value });
+  allEntries = await invoke("list_entries", { query: $("search").value });
+  renderList();
+}
+
+function renderList() {
   const list = $("entry-list");
   list.replaceChildren();
 
-  for (const entry of entries) {
-    // textContent statt innerHTML: so kann Text aus Einträgen nie als HTML ausgeführt werden.
+  const visible = allEntries.filter(matchesFilter);
+  if (visible.length === 0) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = "No Entries";
+    list.append(li);
+    return;
+  }
+
+  for (const entry of visible) {
+    // textContent instead of innerHTML: Text from Inputs will never be executed as HTML.
     const li = document.createElement("li");
     if (entry.id === currentId) li.classList.add("selected");
 
-    const title = document.createElement("strong");
-    title.textContent = entry.title;
-    const user = document.createElement("span");
-    user.textContent = entry.username;
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    paintAvatar(avatar, entry.title);
 
-    li.append(title, user);
+    const text = document.createElement("div");
+    text.className = "li-text";
+    const title = document.createElement("div");
+    title.className = "li-title";
+    title.textContent = entry.title;
+    const sub = document.createElement("div");
+    sub.className = "li-sub";
+    sub.textContent = entry.username;
+    text.append(title, sub);
+
+    li.append(avatar, text);
     li.addEventListener("click", () => selectEntry(entry));
     list.append(li);
   }
@@ -122,20 +215,23 @@ async function refreshList() {
 
 $("search").addEventListener("input", refreshList);
 
-// ---------- Formular ----------
+// === Formular ===
 
 function resetDeleteButton() {
   deleteArmed = false;
-  $("btn-delete").textContent = "Löschen";
+  $("btn-delete").textContent = "Delete";
 }
 
 function newEntry() {
   currentId = null;
   $("form-entry").reset();
+  setText("gen-length-label", $("gen-length").value);
   $("f-password").type = "password";
-  $("btn-toggle").textContent = "Anzeigen";
+  $("btn-toggle").textContent = "Show";
   $("btn-delete").hidden = true;
   setText("entry-error", "");
+  setText("detail-heading", "New Entry");
+  paintAvatar($("detail-avatar"), "");
   resetDeleteButton();
 }
 
@@ -143,26 +239,36 @@ async function selectEntry(entry) {
   currentId = entry.id;
   resetDeleteButton();
   setText("entry-error", "");
+  setText("detail-heading", entry.title);
+  paintAvatar($("detail-avatar"), entry.title);
 
   $("f-title").value = entry.title;
   $("f-urls").value = entry.urls.join(", ");
   $("f-username").value = entry.username;
   $("f-notes").value = entry.notes;
+  $("f-password").value = "";
   $("f-password").type = "password";
-  $("btn-toggle").textContent = "Anzeigen";
+  $("btn-toggle").textContent = "Show";
   $("btn-delete").hidden = false;
+  renderList(); // highlights the chosen entry
 
   try {
     $("f-password").value = await invoke("get_password", { id: entry.id });
   } catch (e) {
     setText("entry-error", String(e));
   }
-  await refreshList(); // hebt den ausgewählten Eintrag hervor
 }
+
+// Header with Symbol and Title follows the Titlefield live
+$("f-title").addEventListener("input", () => {
+  const title = $("f-title").value;
+  paintAvatar($("detail-avatar"), title);
+  setText("detail-heading", title.trim() || "New Entry");
+});
 
 $("btn-new").addEventListener("click", async () => {
   newEntry();
-  await refreshList();
+  renderList();
   $("f-title").focus();
 });
 
@@ -170,7 +276,7 @@ $("btn-toggle").addEventListener("click", () => {
   const field = $("f-password");
   const show = field.type === "password";
   field.type = show ? "text" : "password";
-  $("btn-toggle").textContent = show ? "Verbergen" : "Anzeigen";
+  $("btn-toggle").textContent = show ? "Hide" : "Show";
 });
 
 $("form-entry").addEventListener("submit", async (ev) => {
@@ -195,10 +301,10 @@ $("form-entry").addEventListener("submit", async (ev) => {
 });
 
 $("btn-delete").addEventListener("click", async () => {
-  // Erster Klick fragt nach, zweiter löscht wirklich.
+  // First click asks, second deletes
   if (!deleteArmed) {
     deleteArmed = true;
-    $("btn-delete").textContent = "Wirklich löschen?";
+    $("btn-delete").textContent = "Are you sure to delete?";
     return;
   }
   try {
@@ -210,7 +316,7 @@ $("btn-delete").addEventListener("click", async () => {
   }
 });
 
-// ---------- Generator ----------
+// === Generator ===
 
 $("gen-length").addEventListener("input", () => {
   setText("gen-length-label", $("gen-length").value);
@@ -229,14 +335,75 @@ $("btn-generate").addEventListener("click", async () => {
       },
     });
     $("f-password").value = password;
-    // Generiertes Passwort sichtbar machen, damit man es prüfen kann
+    // Make visible, so the new password can be checked
     $("f-password").type = "text";
-    $("btn-toggle").textContent = "Verbergen";
+    $("btn-toggle").textContent = "Hide";
   } catch (e) {
     setText("entry-error", String(e));
   }
 });
 
-// ---------- Los geht's ----------
+// === Settings ===
+
+function settingsMessage(text, isError) {
+  const el = $("settings-msg");
+  el.textContent = text;
+  el.className = isError ? "error" : "ok";
+}
+
+async function loadSettingsForm() {
+  const s = await invoke("get_settings");
+  setText("set-path", s.vaultPath);
+  $("set-autolock").value = s.autoLockMinutes;
+  $("set-clipboard").value = s.clipboardClearSeconds;
+  $("set-theme").value = s.theme;
+  settingsMessage("", false);
+}
+
+$("btn-save-settings").addEventListener("click", async () => {
+  try {
+    const s = await invoke("save_preferences", {
+      prefs: {
+        autoLockMinutes: toUInt($("set-autolock").value),
+        clipboardClearSeconds: toUInt($("set-clipboard").value),
+        theme: $("set-theme").value,
+      },
+    });
+    applyTheme(s.theme);
+    // The Backend limits the values, we show the really saved ones.
+    $("set-autolock").value = s.autoLockMinutes;
+    $("set-clipboard").value = s.clipboardClearSeconds;
+    settingsMessage("Saved.", false);
+  } catch (e) {
+    settingsMessage(String(e), true);
+  }
+});
+
+$("btn-move").addEventListener("click", async () => {
+  try {
+    const folder = await open({ directory: true, title: "Choose Target Folder for Vault" });
+    if (!folder) return; // abgebrochen
+    await invoke("move_vault", { folder });
+    await resetToStart(); // Vault is locked, unlock screen shows the new path
+  } catch (e) {
+    settingsMessage(String(e), true);
+  }
+});
+
+$("btn-use").addEventListener("click", async () => {
+  try {
+    const file = await open({
+      multiple: false,
+      directory: false,
+      title: "Choose Vault-File",
+      filters: [{ name: "Vault", extensions: ["rpwm"] }],
+    });
+    if (!file) return; // aborted
+    await invoke("use_vault_file", { file });
+    await resetToStart();
+  } catch (e) {
+    settingsMessage(String(e), true);
+  }
+});
 
 init();
