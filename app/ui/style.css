@@ -1,0 +1,15 @@
+[hidden] { display: none !important; }
+
+body { font-family: system-ui, sans-serif; margin: 1rem; }
+#screen-main { display: flex; gap: 1.5rem; }
+aside { width: 280px; }
+main { flex: 1; }
+.row { display: flex; gap: 0.5rem; }
+label { display: block; margin-bottom: 0.6rem; }
+input[type="text"], input[type="password"], textarea { width: 100%; box-sizing: border-box; }
+#entry-list { list-style: none; padding: 0; }
+#entry-list li { padding: 0.4rem; cursor: pointer; }
+#entry-list li span { display: block; font-size: 0.85em; opacity: 0.7; }
+#entry-list li.selected { background: #cde; }
+.error { color: #c00; min-height: 1.2em; }
+.hint { font-size: 0.8em; opacity: 0.7; }

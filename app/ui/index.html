@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clavendo</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <!-- First Start: Create Vault -->
+    <section id="screen-setup" hidden>
+      <h1>Welcome</h1>
+      <p>Please create a Master-Password. It will keep your passwords safe and
+         cannot <strong>be restored</strong>.</p>
+      <form id="form-setup">
+        <input id="setup-pw" type="password" placeholder="Masterpasswort (mind. 12 Zeichen)" autocomplete="new-password" required />
+        <input id="setup-pw2" type="password" placeholder="Masterpasswort wiederholen" autocomplete="new-password" required />
+        <button type="submit" id="btn-setup">Create Vault</button>
+      </form>
+      <p id="setup-error" class="error"></p>
+      <p class="hint">Save Location: <span id="path-setup"></span></p>
+    </section>
+
+    <!-- Vault exists: unlock -->
+    <section id="screen-unlock" hidden>
+      <h1>Unlock Vault</h1>
+      <form id="form-unlock">
+        <input id="unlock-pw" type="password" placeholder="Masterpasswort" autocomplete="current-password" required />
+        <button type="submit" id="btn-unlock">Unlock</button>
+      </form>
+      <p id="unlock-error" class="error"></p>
+      <p class="hint">Save Location: <span id="path-unlock"></span></p>
+    </section>
+
+    <!-- Hauptansicht -->
+    <section id="screen-main" hidden>
+      <aside>
+        <div class="toolbar">
+          <input id="search" type="search" placeholder="Suchen" />
+          <button id="btn-new" type="button">New</button>
+          <button id="btn-lock" type="button">Lock</button>
+        </div>
+        <ul id="entry-list"></ul>
+      </aside>
+
+      <main>
+        <form id="form-entry">
+          <label>Title <input id="f-title" type="text" /></label>
+          <label>Website or App (separate multiple with comma)
+            <input id="f-urls" type="text" placeholder="github.com, Steam" />
+          </label>
+          <label>Username <input id="f-username" type="text" autocomplete="off" /></label>
+          <label>Password
+            <span class="row">
+              <input id="f-password" type="password" autocomplete="off" />
+              <button id="btn-toggle" type="button">Show</button>
+            </span>
+          </label>
+
+          <fieldset id="generator">
+            <legend>Generate Password</legend>
+            <label>Length: <span id="gen-length-label">20</span>
+              <input id="gen-length" type="range" min="8" max="64" value="20" />
+            </label>
+            <label><input id="gen-symbols" type="checkbox" checked /> Additional Symbols</label>
+            <label><input id="gen-ambiguous" type="checkbox" /> Prevent mistakable Characters</label>
+            <button id="btn-generate" type="button">Generate</button>
+          </fieldset>
+
+          <label>Notes <textarea id="f-notes" rows="3"></textarea></label>
+
+          <p id="entry-error" class="error"></p>
+          <div class="row">
+            <button type="submit">Save</button>
+            <button id="btn-delete" type="button" hidden>Delete</button>
+          </div>
+        </form>
+      </main>
+    </section>
+  </body>
+</html>
