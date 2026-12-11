@@ -107,13 +107,17 @@
             <div class="card">
               <div class="field">
                 <label for="f-username">Username</label>
-                <input id="f-username" class="input" type="text" autocomplete="off" />
+                <div class="field-value">
+                  <input id="f-username" class="input" type="text" autocomplete="off" />
+                  <button id="btn-copy-user" class="link" type="button">Copy</button>
+                </div>
               </div>
               <div class="field">
                 <label for="f-password">Password</label>
                 <div class="field-value">
                   <input id="f-password" class="input" type="password" autocomplete="off" />
                   <button id="btn-toggle" class="link" type="button">Show</button>
+                  <button id="btn-copy-pw" class="link" type="button">Copy</button>
                 </div>
               </div>
             </div>
@@ -205,5 +209,7 @@
         </div>
       </div>
     </section>
+
+    <div id="toast" class="toast" hidden></div>
   </body>
 </html>

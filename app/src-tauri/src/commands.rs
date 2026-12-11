@@ -1,13 +1,16 @@
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 use uuid::Uuid;
 use vault_core::{generate, Entry, PasswordOptions, Vault};
 use app_settings::{Settings, SettingsStore, Theme};
+use zeroize::Zeroizing;
 
+use crate::clipboard;
 use crate::state::AppState;
 
 const LOCKED: &str = "Der Tresor ist gesperrt.";
@@ -125,6 +128,7 @@ pub async fn create_vault(
     let vault = Vault::create(&master_password).map_err(err)?;
     vault.save(&path).map_err(err)?;
     *lock(&state.vault)? = Some(vault);
+    state.touch();
     Ok(())
 }
 
@@ -136,13 +140,14 @@ pub async fn unlock_vault(
     let path = vault_path(&state)?;
     let vault = Vault::open(&path, &master_password).map_err(err)?;
     *lock(&state.vault)? = Some(vault);
+    state.touch();
     Ok(())
 }
 
 #[tauri::command]
 pub async fn lock_vault(state: State<'_, AppState>) -> Result<(), String> {
     // The throwing away of the vault overwrites the key in memory (Zeroizing).
-    *lock(&state.vault)? = None;
+    state.lock_now();
     Ok(())
 }
 
@@ -295,7 +300,7 @@ fn persist(settings: &Settings) -> Result<(), String> {
 /// Sets a new temporary Vault-Path. The Vault will be locked, cause the
 /// unlocked content belongs to the old file
 fn apply_vault_path(state: &AppState, new_path: PathBuf) -> Result<SettingsView, String> {
-    *lock(&state.vault)? = None;
+    state.lock_now();
     let mut settings = lock(&state.settings)?;
     settings.vault_path = Some(new_path);
     persist(&settings)?;
@@ -363,4 +368,64 @@ pub async fn use_vault_file(
         return Err("Die ausgewählte Datei existiert nicht.".into());
     }
     apply_vault_path(&state, path)
+}
+
+// === Clipboard and Activity ===
+
+/// Copies the Username or Password directly from the vault in the clipboard
+/// and empties it after the set time
+#[tauri::command]
+pub async fn copy_secret(
+    id: String,
+    field: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let id = parse_id(&id)?;
+    let value = {
+        let guard = lock(&state.vault)?;
+        let vault = guard.as_ref().ok_or(LOCKED)?;
+        let entry = vault
+            .entries()
+            .iter()
+            .find(|e| e.id == id)
+            .ok_or("Entry not found")?;
+        match field.as_str() {
+            "password" => entry.password.clone(),
+            "username" => entry.username.clone(),
+            _ => return Err("Unknown field".into())
+        }
+    };
+    let value = Zeroizing::new(value);
+    let seconds = lock(&state.settings)?.clipboard_clear_seconds;
+
+    clipboard::set_text(&value)?;
+    let generation = {
+        let mut c = lock(&state.clipboard)?;
+        c.generation += 1;
+        c.value = Some(value);
+        c.generation
+    };
+
+    // Timer: after reaching 0 empty, but only if there was no newer copy process
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(u64::from(seconds)));
+        let state = app.state::<AppState>();
+        if let Ok(mut c) = state.clipboard.lock() {
+            if c.generation == generation {
+                if let Some(v) = c.value.take() {
+                    clipboard::clear_if_unchanged(&v);
+                }
+            }
+        };
+    });
+
+    Ok(())
+}
+
+/// The UI publishes, that the user is active
+#[tauri::command]
+pub async fn touch_activity(state: State<'_, AppState>) -> Result<(), String> {
+    state.touch();
+    Ok(())
 }

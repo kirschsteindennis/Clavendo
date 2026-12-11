@@ -1,6 +1,7 @@
 // Zugriff auf Rust-Befehle und das Dialog-Plugin (dank "withGlobalTauri": true)
 const { invoke } = window.__TAURI__.core;
 const { open } = window.__TAURI__.dialog;
+const { listen } = window.__TAURI__.event;
 
 const $ = (id) => document.getElementById(id);
 const SCREENS = ["setup", "unlock", "main"];
@@ -64,6 +65,21 @@ function paintAvatar(el, title) {
 
 function toUInt(value) {
   return Math.max(0, Math.round(Number(value)) || 0);
+}
+
+let toastTimer;
+function toast(text) {
+  const el = $("toast");
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2500);
+}
+
+/// Copy is only possible at saved entries, since the value is read from the vault
+function setCopyButtons(enabled) {
+  $("btn-copy-user").hidden = !enabled;
+  $("btn-copy-pw").hidden = !enabled;
 }
 
 // === Start ===
@@ -229,6 +245,7 @@ function newEntry() {
   $("f-password").type = "password";
   $("btn-toggle").textContent = "Show";
   $("btn-delete").hidden = true;
+  setCopyButtons(false);
   setText("entry-error", "");
   setText("detail-heading", "New Entry");
   paintAvatar($("detail-avatar"), "");
@@ -250,6 +267,7 @@ async function selectEntry(entry) {
   $("f-password").type = "password";
   $("btn-toggle").textContent = "Show";
   $("btn-delete").hidden = false;
+  setCopyButtons(true);
   renderList(); // highlights the chosen entry
 
   try {
@@ -294,6 +312,7 @@ $("form-entry").addEventListener("submit", async (ev) => {
     const saved = await invoke("save_entry", { input });
     currentId = saved.id;
     $("btn-delete").hidden = false;
+    setCopyButtons(true);
     await refreshList();
   } catch (e) {
     setText("entry-error", String(e));
@@ -405,5 +424,39 @@ $("btn-use").addEventListener("click", async () => {
     settingsMessage(String(e), true);
   }
 });
+
+// === Clipboard ===
+
+async function copyField(field, label) {
+  if (!currentId) return;
+  setText("entry-error", "");
+  try {
+    await invoke("copy_secret", { id: currentId, field });
+    const s = await invoke("get_settings");
+    toast(`${label} copied, will be deleted in ${s.clipboardClearSeconds} s`);
+  } catch (e) {
+    setText("entry-error", String(e));
+  }
+}
+
+$("btn-copy-user").addEventListener("click", () => copyField("username", "Username"));
+$("btn-copy-pw").addEventListener("click", () => copyField("password", "Password"));
+
+// === Auto-Lock ===
+
+// UI only publishes "active" (at maximum every 5 seconds). Lock happens in backend
+let lastPing = 0;
+function reportActivity() {
+  const now = Date.now();
+  if (now - lastPing < 5000) return;
+  lastPing = now;
+  invoke("touch_activity").catch(() => {});
+}
+for (const ev of ["mousemove", "mousedown", "keydown", "wheel"]) {
+  window.addEventListener(ev, reportActivity, { passive: true });
+}
+
+// Backend has locked (inactivity or minimizing): Back to Unlock Screen
+listen("vault-locked", () => resetToStart());
 
 init();
