@@ -1,14 +1,10 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+mod bridge_file;
+mod matching;
+mod protocol;
+
+pub use bridge_file::{read_bridge_info, remove_bridge_info, write_bridge_info, BridgeInfo};
+pub use matching::{entry_matches_page, page_host};
+pub use protocol::{tokens_equal, Envelope, ErrorCode, Match, Request, Response};
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+mod tests;

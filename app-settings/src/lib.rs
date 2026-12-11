@@ -4,7 +4,7 @@ pub mod settings;
 pub mod store;
 
 pub use error::{Result, SettingsError};
-pub use paths::{default_settings_path, default_vault_path};
+pub use paths::{default_bridge_path, default_settings_path, default_vault_path};
 pub use settings::{Settings, Theme};
 pub use store::SettingsStore;
 
