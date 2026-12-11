@@ -1,6 +1,7 @@
 // Prevents an extra command line window in release build
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod bridge;
 mod clipboard;
 mod commands;
 mod state;
@@ -27,6 +28,11 @@ fn main() {
         .setup(|app| {
             // Auto Lock: Check all 5 seconds if the inactivity steps over the limit
             let handle = app.handle().clone();
+            
+            if let Err(e) = bridge::start(app.handle().clone()) {
+                eprintln!("Browser-Connection cannot be launched: {e}");
+            }
+
             std::thread::spawn(move || loop {
                 std::thread::sleep(Duration::from_secs(5));
                 let state = handle.state::<AppState>();
@@ -59,6 +65,7 @@ fn main() {
                 // after closing nothing secret should remain in the clipboard
                 WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed => {
                     state.wipe_clipboard();
+                    browser_link::remove_bridge_info();
                 }
                 _ => {}
             }
