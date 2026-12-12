@@ -8,7 +8,9 @@ version = "0.1.0"
 dependencies = [
  "app-settings",
  "arboard",
+ "browser-link",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -259,6 +261,24 @@ checksum = "968e28b51837a735d00f25c8d10cca6ab376cec4813a65bb8eab1bbce97502c2"
 dependencies = [
  "alloc-no-stdlib",
  "alloc-stdlib",
+]
+
+[[package]]
+name = "browser-host"
+version = "0.1.0"
+dependencies = [
+ "browser-link",
+ "serde_json",
+]
+
+[[package]]
+name = "browser-link"
+version = "0.1.0"
+dependencies = [
+ "app-settings",
+ "serde",
+ "serde_json",
+ "url",
 ]
 
 [[package]]

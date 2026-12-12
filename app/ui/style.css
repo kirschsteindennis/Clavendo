@@ -219,3 +219,18 @@ select.input.narrow { width: auto; cursor: pointer; }
   padding: 9px 16px; border-radius: 999px; font-size: 13px;
   box-shadow: 0 4px 16px rgba(0,0,0, 0.25);
 }
+
+/* === Allowance Dialog === */
+.overlay {
+  position: fixed; inset: 0; z-index: 10; padding: 24px;
+  display: grid; place-items: center; background: rgba(0, 0, 0, 0.45);
+}
+.dialog {
+  width: 100%; max-width: 380px; padding: 22px;
+  background: var(--surface); border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+.dialog h3 { margin: 0 0 10px; font-size: 17px; }
+.dialog p { margin: 0 0 10px; }
+.dialog .hint { margin-top: 0; }
+.dialog strong { word-break: break-all; }

@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
@@ -11,7 +11,7 @@ use app_settings::{Settings, SettingsStore, Theme};
 use zeroize::Zeroizing;
 
 use crate::clipboard;
-use crate::state::AppState;
+use crate::state::{AppState, BrowserAccess};
 
 const LOCKED: &str = "Der Tresor ist gesperrt.";
 const MIN_MASTER_LEN: usize = 12;
@@ -270,6 +270,7 @@ pub struct SettingsView {
     auto_lock_minutes: u32,
     clipboard_clear_seconds: u32,
     theme: Theme,
+    browser_integration: bool,
 }
 
 #[derive(Deserialize)]
@@ -278,6 +279,7 @@ pub struct Preferences {
     auto_lock_minutes: u32,
     clipboard_clear_seconds: u32,
     theme: Theme,
+    browser_integration: bool,
 }
 
 fn settings_view(s: &Settings) -> Result<SettingsView, String> {
@@ -286,6 +288,7 @@ fn settings_view(s: &Settings) -> Result<SettingsView, String> {
         auto_lock_minutes: s.auto_lock_minutes,
         clipboard_clear_seconds: s.clipboard_clear_seconds,
         theme: s.theme,
+        browser_integration: s.browser_integration,
     })
 }
 
@@ -322,6 +325,13 @@ pub async fn save_preferences(
     settings.auto_lock_minutes = prefs.auto_lock_minutes;
     settings.clipboard_clear_seconds = prefs.clipboard_clear_seconds;
     settings.theme = prefs.theme;
+    settings.browser_integration = prefs.browser_integration;
+    if !settings.browser_integration {
+        // Disabled means: reject all requests instantly
+        if let Ok(mut b) = state.browser.lock() {
+            *b = BrowserAccess::default();
+        }
+    }
     settings.sanitize(); // forces reasonable limits
     persist(&settings)?;
     settings_view(&settings)
@@ -427,5 +437,32 @@ pub async fn copy_secret(
 #[tauri::command]
 pub async fn touch_activity(state: State<'_, AppState>) -> Result<(), String> {
     state.touch();
+    Ok(())
+}
+
+// === Requests for the Browser ===
+
+const APPROVAL_MINUTES: u64 = 15;
+const DENY_SECONDS: u64 = 60;
+
+/// Respond of the User to the Approval-Dialog. This Command is only callable from the
+/// App-Window. There is no way over the TCP-Bridge
+#[tauri::command]
+pub async fn answer_browser_approval(
+    allow: bool,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let mut b = lock(&state.browser)?;
+    let Some((host, _)) = b.pending.take() else {
+        return Err("The Request is timed out".into());
+    };
+    let now = Instant::now();
+    if allow {
+        b.approved
+            .insert(host, now + Duration::from_secs(APPROVAL_MINUTES * 60));
+    } else {
+        b.denied
+            .insert(host, now + Duration::from_secs(DENY_SECONDS));
+    }
     Ok(())
 }

@@ -192,6 +192,15 @@
           </div>
           <p class="footnote">This values are saved and handled later on.</p>
 
+          <h3 class="section-title">Browser</h3>
+          <div class="card">
+            <div class="field">
+              <label for="set-browser">Activate Browser-Integration</label>
+              <input id="set-browser" type="checkbox" />
+            </div>
+          </div>
+          <p class="footnote">When active, Clavendo asks for allowance once per site. The allowance is valid for 15 Minutes or until locking</p>
+
           <h3 class="section-title">Theme</h3>
           <div class="card">
             <div class="field">
@@ -209,6 +218,18 @@
         </div>
       </div>
     </section>
+
+    <div id="approval" class="overlay" hidden>
+      <div class="dialog">
+        <h3>Browser-Access</h3>
+        <p>The Browser-Extension wants Access Data for <strong id="approval-host"></strong></p>
+        <p class="hint">Only allow this, if you opened the site yourself</p>
+        <div class="actions">
+          <button id="approval-allow" class="primary" type="button">Allow</button>
+          <button id="approval-deny" class="danger" type="button">Reject</button>
+        </div>
+      </div>
+    </div>
 
     <div id="toast" class="toast" hidden></div>
   </body>

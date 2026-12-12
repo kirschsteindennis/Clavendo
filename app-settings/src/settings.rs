@@ -28,6 +28,8 @@ pub struct Settings {
     /// After so many seconds a password in the clipboard gets deleted
     pub clipboard_clear_seconds: u32,
     pub theme: Theme,
+    /// Browser Extension is allowed to ask for Access Data. Default: off
+    pub browser_integration: bool,
 }
 
 impl Default for Settings {
@@ -37,6 +39,7 @@ impl Default for Settings {
             auto_lock_minutes: 5,
             clipboard_clear_seconds: 30,
             theme: Theme::System,
+            browser_integration: false,
         }
     }
 }
