@@ -4,12 +4,14 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+use tauri::image::IconResource::Id;
 use tauri::{AppHandle, Manager, State};
 use uuid::Uuid;
 use vault_core::{generate, Entry, PasswordOptions, Vault};
 use app_settings::{Settings, SettingsStore, Theme};
 use zeroize::Zeroizing;
 
+use crate::autotype::{self, Step};
 use crate::clipboard;
 use crate::state::{AppState, BrowserAccess};
 
@@ -465,4 +467,45 @@ pub async fn answer_browser_approval(
             .insert(host, now + Duration::from_secs(DENY_SECONDS));
     }
     Ok(())
+}
+
+// === Auto-Type ===
+
+/// The user has this long, to clock into the target field
+const AUTOTYPE_DELAY: Duration = Duration::from_secs(4);
+
+/// Types Access Data in the last active window
+/// 'mode': "login" = Username, Tab, Password; "password" = only password
+#[tauri::command]
+pub async fn auto_type(
+    id: String,
+    mode: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let id = parse_id(&id)?;
+    let (username, password) = {
+        let guard = lock(&state.vault)?;
+        let vault = guard.as_ref().ok_or(LOCKED)?;
+        let entry = vault
+            .entries()
+            .iter()
+            .find(|e| e.id == id)
+            .ok_or("Entry not found")?;
+        (
+            Zeroizing::new(entry.username.clone()),
+            Zeroizing::new(entry.password.clone()),
+        )
+    };
+
+    let steps = match mode.as_str() {
+        "login" => vec![Step::Text(username), Step::Tab, Step::Text(password)],
+        "password" => vec![Step::Text(password)],
+        _ => return Err("Unknown mode".into()),
+    };
+
+    state.touch();
+    tauri::async_runtime::spawn_blocking(move || autotype::run(app, steps, AUTOTYPE_DELAY))
+        .await
+        .map_err(err)?
 }
