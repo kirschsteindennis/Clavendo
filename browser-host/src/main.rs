@@ -1,4 +1,6 @@
-use std::io::{self, Bufread, BufReader, Read, Write};
+mod install;
+
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::time::Duration;
 
@@ -96,6 +98,13 @@ fn print_debug(request: Request) {
     println!("{}", serde_json::to_string_pretty(&response).unwrap_or_default());
 }
 
+fn finish(result: io::Result<()>) {
+    if let Err(e) = result {
+        eprintln!("Error: {e}");
+        std::process::exit(1);
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -104,6 +113,11 @@ fn main() {
             let url = args.get(1).cloned().unwrap_or_default();
             return print_debug(Request::Search { url });
         }
+        Some("--install") => {
+            let id = args.get(1).map(String::as_str).unwrap_or("");
+            return finish(install::install(id));
+        }
+        Some("--uninstall") => return finish(install::unintall()),
         _ => {}
     }
 

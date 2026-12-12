@@ -10,6 +10,7 @@ dependencies = [
  "arboard",
  "browser-link",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

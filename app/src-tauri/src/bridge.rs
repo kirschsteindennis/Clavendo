@@ -51,12 +51,12 @@ pub fn start(app: AppHandle) -> std::io::Result<()> {
 
 /// A connection = one line Request, one line response
 fn handle_connection(mut stream: TcpStream, app: &AppHandle, token: &str) -> std::io::Result<()> {
-    stream::set_read_timeout(Some(IO_TIMEOUT))?;
-    stream::set_write_timeout(Some(IO_TIMEOUT))?;
+    stream.set_read_timeout(Some(IO_TIMEOUT))?;
+    stream.set_write_timeout(Some(IO_TIMEOUT))?;
 
     // Maximum 16kb read, so no one can fill the memory
     let mut line = String::new();
-    BufReader::new(stream::try_clone()?.take(MAX_REQUEST_BYTES)).read_line(&mut line)?;
+    BufReader::new(stream.try_clone()?.take(MAX_REQUEST_BYTES)).read_line(&mut line)?;
 
     let response = match serde_json::from_str::<Envelope>(line.trim()) {
         Err(_) => Response::error(ErrorCode::BadRequest, "Invalid Request"),
