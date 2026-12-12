@@ -18,6 +18,12 @@ function describe(response) {
       return "The Vault is locked. Unlock it in the App.";
     case "not_found":
       return "No matching entry for this site.";
+    case "disabled":
+      return "The Browser-Extension is disabled. Activate it in Clavendo in the Settings";
+    case "approval_required":
+      return "Allow the Access in the Clavendo-Window and click here again";
+    case "denied":
+      return "The Access was denied. Try again in one Minute";
     default:
       return response.message || "Unknown Error.";
   }

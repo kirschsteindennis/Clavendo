@@ -36,6 +36,12 @@ pub enum ErrorCode {
     NotFound,
     BadRequest,
     Internal,
+    /// Browser-Integration is disabled in the Settings
+    Disabled,
+    /// User needs to Allow Access in App first
+    ApprovalRequired,
+    /// The User has rejected the Access
+    Denied
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

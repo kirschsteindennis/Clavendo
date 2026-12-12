@@ -86,6 +86,7 @@ fn main() {
             commands::use_vault_file,
             commands::copy_secret,
             commands::touch_activity,
+            commands::answer_browser_approval,
         ])
         .run(tauri::generate_context!())
         .expect("Error while starting the App");

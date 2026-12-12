@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -16,6 +17,17 @@ pub struct ClipState {
     pub value: Option<Zeroizing<String>>,
 }
 
+/// Which Websites are now allowed to read access data
+#[derive(Default)]
+pub struct BrowserAccess {
+    /// Host -> Time, until the Approval is valid
+    pub approved: HashMap<String, Instant>,
+    /// Host -> Rejected until.
+    pub denied: HashMap<String, Instant>,
+    /// Open Request, that needs to be answered
+    pub pending: Option<(String, Instant)>,
+}
+
 /// Will be managed by Tauri and accessible to every command
 pub struct AppState {
     pub settings: Mutex<Settings>,
@@ -24,6 +36,7 @@ pub struct AppState {
     /// Time of the last User Activity (for Auto-Lock)
     pub last_activity: Mutex<Instant>,
     pub clipboard: Mutex<ClipState>,
+    pub browser: Mutex<BrowserAccess>,
 }
 
 impl AppState {
@@ -33,6 +46,7 @@ impl AppState {
             vault: Mutex::new(None),
             last_activity: Mutex::new(Instant::now()),
             clipboard: Mutex::new(ClipState::default()),
+            browser: Mutex::new(BrowserAccess::default()),
         }
     }
 
@@ -53,6 +67,9 @@ impl AppState {
             .map(|mut v| v.take().is_some())
             .unwrap_or(false);
         self.wipe_clipboard();
+        if let Ok(mut b) = self.browser.lock() {
+            *b = BrowserAccess::default();
+        }
         was_unlocked
     }
 

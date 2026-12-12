@@ -22,6 +22,7 @@ fn roundtrip_works() {
         auto_lock_minutes: 10,
         clipboard_clear_seconds: 45,
         theme: Theme::Dark,
+        browser_integration: false,
     };
     store.save(&settings).unwrap();
     assert_eq!(store.load().unwrap(), settings);
@@ -71,4 +72,9 @@ fn explicit_vault_path_wins_over_default() {
         settings.effective_vault_path().unwrap(),
         PathBuf::from("/irgendwo/tresor.rpwm")
     );
+}
+
+#[test]
+fn browser_integration_is_off_by_default() {
+    assert!(!Settings::default().browser_integration);
 }

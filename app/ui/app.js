@@ -82,6 +82,38 @@ function setCopyButtons(enabled) {
   $("btn-copy-pw").hidden = !enabled;
 }
 
+// === Approvals for Browser ===
+
+let approvalTimer;
+
+function closeApproval() {
+  clearTimeout(approvalTimer);
+  $("approval").hidden = true;
+}
+
+// The Backend publishes: A Website wants access
+listen("browser-approval", (ev) => {
+  setText("approval-host", String(ev.payload)); // textContent: never as HTML
+  $("approval").hidden = false;
+  // The Request will time out after two minutes, then the dialog is also disappearing
+  clearTimeout(approvalTimer);
+  approvalTimer = setTimeout(closeApproval, 120000);
+  // Focus on "Reject": an accidental Enter isn't allowing anything
+  $("approval-deny").focus();
+});
+
+async function answerApproval(allow) {
+  closeApproval();
+  try {
+    await invoke("answer_browser_approval", { allow });
+  } catch (e) {
+    toast(String(e));
+  }
+}
+
+$("approval-allow").addEventListener("click", () => answerApproval(true));
+$("approval-deny").addEventListener("click", () => answerApproval(false));
+
 // === Start ===
 
 async function init() {
@@ -113,6 +145,7 @@ async function enterMain() {
 
 /// Cleans up the UI and restarts (after Locking or Path Change).
 async function resetToStart() {
+  closeApproval();
   allEntries = [];
   currentId = null;
   newEntry(); // also removes the Password from the form
@@ -376,6 +409,7 @@ async function loadSettingsForm() {
   $("set-autolock").value = s.autoLockMinutes;
   $("set-clipboard").value = s.clipboardClearSeconds;
   $("set-theme").value = s.theme;
+  $("set-browser").checked = s.browserIntegration;
   settingsMessage("", false);
 }
 
@@ -386,6 +420,7 @@ $("btn-save-settings").addEventListener("click", async () => {
         autoLockMinutes: toUInt($("set-autolock").value),
         clipboardClearSeconds: toUInt($("set-clipboard").value),
         theme: $("set-theme").value,
+        browserIntegration: $("set-browser").checked,
       },
     });
     applyTheme(s.theme);
