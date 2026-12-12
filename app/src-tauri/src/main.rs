@@ -1,6 +1,7 @@
 // Prevents an extra command line window in release build
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod autotype;
 mod bridge;
 mod clipboard;
 mod commands;
@@ -11,6 +12,17 @@ use std::time::Duration;
 use app_settings::{Settings, SettingsStore};
 use state::AppState;
 use tauri::{Emitter, Manager, WindowEvent};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+/// Gets the window to the front and says the UI, the search should focused
+fn bring_to_front(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+    let _ = app.emit("quick-open", ());
+}
 
 fn main() {
     // Load Settings on start. On Errors (e.g. corrupt file)
@@ -24,6 +36,15 @@ fn main() {
     
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        bring_to_front(app);
+                    }
+                })
+                .build(),
+        )
         .manage(AppState::new(settings))
         .setup(|app| {
             // Auto Lock: Check all 5 seconds if the inactivity steps over the limit
@@ -31,6 +52,16 @@ fn main() {
             
             if let Err(e) = bridge::start(app.handle().clone()) {
                 eprintln!("Browser-Connection cannot be launched: {e}");
+            }
+
+            // Strg+Alt+Shift+K. Three modificators, so they are unlikely to
+            // collision with other Progarms
+            let hotkey = Shortcut::new(
+                Some(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SHIFT),
+                Code::KeyK,
+            );
+            if let Err(e) = app.global_shortcut().register(hotkey) {
+                eprintln!("Shortcut couldn't be registered: {e}");
             }
 
             std::thread::spawn(move || loop {
@@ -87,6 +118,7 @@ fn main() {
             commands::copy_secret,
             commands::touch_activity,
             commands::answer_browser_approval,
+            commands::auto_type,
         ])
         .run(tauri::generate_context!())
         .expect("Error while starting the App");

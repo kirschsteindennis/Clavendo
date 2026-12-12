@@ -80,6 +80,7 @@ function toast(text) {
 function setCopyButtons(enabled) {
   $("btn-copy-user").hidden = !enabled;
   $("btn-copy-pw").hidden = !enabled;
+  $("autotype-card").hidden = !enabled;
 }
 
 // === Approvals for Browser ===
@@ -113,6 +114,34 @@ async function answerApproval(allow) {
 
 $("approval-allow").addEventListener("click", () => answerApproval(true));
 $("approval-deny").addEventListener("click", () => answerApproval(false));
+
+// === Auto-Type ===
+
+// The Window disappears, Rust waits 4 Seconds and then types
+// The Command only returns, if everything is typed
+async function autoType(mode) {
+  if (!currentId) return;
+  setText("entry-error", "");
+  try {
+    await invoke("auto_type", { id: currentId, mode });
+  } catch (e) {
+    setText("entry-error", String(e));
+  }
+}
+
+$("btn-autotype").addEventListener("click", () => autoType("login"));
+$("btn-autotype-pw").addEventListener("click", () => autoType("password"));
+
+// Shortcut: Search focussed (or Passwordfield, if locked).
+listen("quick-open", () => {
+  if (!$("screen-main").hidden) {
+    showView("entries");
+    $("search").focus();
+    $("search").select();
+  } else if (!$("screen-unlock").hidden) {
+    $("unlock-pw").focus();
+  }
+});
 
 // === Start ===
 
