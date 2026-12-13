@@ -76,6 +76,7 @@ jobs:
 
   build:
     needs: prepare
+    if: github.actor != 'dependabot[bot]'
     permissions:
       contents: write
     strategy:
