@@ -2,3 +2,4 @@
 *.rpwm
 /app/src-tauri/gen
 *.pem
+/app/src-tauri/binaries

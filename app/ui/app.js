@@ -143,6 +143,57 @@ listen("quick-open", () => {
   }
 });
 
+// === Browser Connection ===
+
+$("btn-setup-browser").addEventListener("click", async () => {
+  try {
+    await invoke("setup_browser");
+    settingsMessage("Browser-Connection set up. Please reload the Extension inside of the Browser.", false);
+  } catch (e) {
+    settingsMessage(String(e), true);
+  }
+});
+
+// === Updates ===
+
+function updateMessage(text, isError = false) {
+  const el = $("update-msg");
+  el.textContent = text;
+  el.style.color = isError ? "var(--danger)" : "";
+}
+
+// silent = true: beim Start. Fehler (z. B. offline) werden dann nicht angezeigt.
+async function checkUpdates(silent) {
+  if (!silent) updateMessage("Searching for Updates …");
+  try {
+    const s = await invoke("check_update");
+    if (s.available) {
+      $("update-row").hidden = false;
+      $("btn-install-update").textContent = `Install Version ${s.available} and restart`;
+      updateMessage(`Version ${s.available} is available.`);
+      if (silent) toast(`Update ${s.available} available (Settings)`);
+    } else if (!silent) {
+      updateMessage("Clavendo is Up-to-date.");
+    }
+  } catch (e) {
+    if (!silent) updateMessage(String(e), true);
+  }
+}
+
+$("btn-check-update").addEventListener("click", () => checkUpdates(false));
+
+$("btn-install-update").addEventListener("click", async () => {
+  const btn = $("btn-install-update");
+  btn.disabled = true;
+  updateMessage("Download and install …");
+  try {
+    await invoke("install_update"); // App restarts afterwards
+  } catch (e) {
+    updateMessage(String(e), true);
+    btn.disabled = false;
+  }
+});
+
 // === Start ===
 
 async function init() {
@@ -181,6 +232,7 @@ async function resetToStart() {
   $("entry-list").replaceChildren();
   $("search").value = "";
   await init();
+  checkUpdates(true);
 }
 
 // === Setup, Unlock, Lock ===
@@ -439,6 +491,7 @@ async function loadSettingsForm() {
   $("set-clipboard").value = s.clipboardClearSeconds;
   $("set-theme").value = s.theme;
   $("set-browser").checked = s.browserIntegration;
+  setText("set-version", await invoke("app_version"));
   settingsMessage("", false);
 }
 

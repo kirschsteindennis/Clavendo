@@ -4,8 +4,8 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use tauri::image::IconResource::Id;
 use tauri::{AppHandle, Manager, State};
+use tauri_plugin_updater::UpdaterExt;
 use uuid::Uuid;
 use vault_core::{generate, Entry, PasswordOptions, Vault};
 use app_settings::{Settings, SettingsStore, Theme};
@@ -13,6 +13,7 @@ use zeroize::Zeroizing;
 
 use crate::autotype::{self, Step};
 use crate::clipboard;
+use crate::hostsetup;
 use crate::state::{AppState, BrowserAccess};
 
 const LOCKED: &str = "Der Tresor ist gesperrt.";
@@ -506,6 +507,62 @@ pub async fn auto_type(
 
     state.touch();
     tauri::async_runtime::spawn_blocking(move || autotype::run(app, steps, AUTOTYPE_DELAY))
+        .await
+        .map_err(err)?
+}
+
+// === Updates ===
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateStatus {
+    current: String,
+    available: Option<String>,
+    notes: Option<String>,
+}
+
+#[tauri::command]
+pub async fn app_version(app: AppHandle) -> Result<String, String> {
+    Ok(app.package_info().version.to_string())
+}
+
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> Result<UpdateStatus, String> {
+    let update = app.updater().map_err(err)?.check().await.map_err(err)?;
+    Ok(UpdateStatus {
+        current: app.package_info().version.to_string(),
+        available: update.as_ref().map(|u| u.version.clone()),
+        notes: update.and_then(|u| u.body),
+    })
+}
+
+/// Loads the Update, checks the Signature, installs it and restarts
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Result<(), String> {
+    let update = app
+        .updater()
+        .map_err(err)?
+        .check()
+        .await
+        .map_err(err)?
+        .ok_or("No Update available")?;
+
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(err)?;
+
+    // Don't leave anything secret before update
+    app.state::<AppState>().lock_now();
+    browser_link::remove_bridge_info();
+    app.restart()
+}
+
+// === Browser-Connection ===
+
+#[tauri::command]
+pub async fn setup_browser() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(hostsetup::install)
         .await
         .map_err(err)?
 }

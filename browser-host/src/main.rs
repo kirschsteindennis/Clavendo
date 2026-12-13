@@ -114,7 +114,10 @@ fn main() {
             return print_debug(Request::Search { url });
         }
         Some("--install") => {
-            let id = args.get(1).map(String::as_str).unwrap_or("");
+            let id = args
+                .get(1)
+                .map(String::as_str)
+                .unwrap_or(install::DEFAULT_CHROME_ID);
             return finish(install::install(id));
         }
         Some("--uninstall") => return finish(install::unintall()),

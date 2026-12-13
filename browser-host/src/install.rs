@@ -7,6 +7,8 @@ use serde_json::json;
 pub const HOST_NAME: &str = "de.clavendo.host";
 /// Needs to match with the Gecko-ID in manifest.json.
 pub const FIREFOX_ID: &str = "clavendo.identifier.common";
+/// ID of the Chrome/Edge-Extension (results from the "key" in the manifest.json)
+pub const DEFAULT_CHROME_ID: &str = "nhehheljeikjfjdejgdpdahkdhogfmic";
 
 /// Manifest for Chrome and Edge: Only the Extension with this ID can start us
 fn chromium_manifest(exe: &Path, extension_id: &str) -> String {

@@ -207,6 +207,9 @@
               <label for="set-browser">Activate Browser-Integration</label>
               <input id="set-browser" type="checkbox" />
             </div>
+            <div class="field">
+              <button id="btn-setup-browser" class="link" type="button">Setup Browser-Connection _</button>
+            </div>
           </div>
           <p class="footnote">When active, Clavendo asks for allowance once per site. The allowance is valid for 15 Minutes or until locking</p>
 
@@ -221,6 +224,21 @@
               </select>
             </div>
           </div>
+
+          <h3 class="section-title">Updates</h3>
+          <div class="card">
+            <div class="field">
+              <span class="label">Installierte Version</span>
+              <code id="set-version"></code>
+            </div>
+            <div class="field">
+              <button id="btn-check-update" class="link" type="button">Nach Updates suchen</button>
+            </div>
+            <div id="update-row" class="field" hidden>
+              <button id="btn-install-update" class="link" type="button"></button>
+            </div>
+          </div>
+          <p id="update-msg" class="footnote"></p>
 
           <p id="settings-msg"></p>
           <button id="btn-save-settings" class="primary" type="button">Save</button>
