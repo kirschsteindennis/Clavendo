@@ -31,8 +31,7 @@ fn lock<T>(m: &Mutex<T>) -> Result<MutexGuard<'_, T>, String> {
 
 fn vault_path(state: &AppState) -> Result<PathBuf, String> {
     let settings = lock(&state.settings)?;
-    let path = settings.effective_vault_path().map_err(err);
-    path
+    settings.effective_vault_path().map_err(err)
 }
 
 fn parse_id(s: &str) -> Result<Uuid, String> {
