@@ -35,7 +35,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIxMDdGOEE5MTRGNjM2NTMKUldSVE52WVVxZmdISVJXOTJsNlUzK05NanZ4OXZEZm9HLzhTWWwwVWxjekp0cTZYK0t4ZTNJVncK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM0MDMwMkU3NjcyMUQ2Q0YKUldUUDFpRm41d0lETkJzQ3NRUG1rVnB0RHBjQjFYTVNIMUNkWWdzV1JzQzdmTmgxN056Z2dtT0sK",
       "endpoints": [
         "https://github.com/kirschsteindennis/Clavendo/releases/latest/download/latest.json"
       ],
