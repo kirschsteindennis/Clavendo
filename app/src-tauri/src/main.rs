@@ -6,6 +6,7 @@ mod bridge;
 mod clipboard;
 mod commands;
 mod state;
+mod hostsetup;
 
 use std::time::Duration;
 
@@ -36,6 +37,7 @@ fn main() {
     
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -50,6 +52,8 @@ fn main() {
             // Auto Lock: Check all 5 seconds if the inactivity steps over the limit
             let handle = app.handle().clone();
             
+            hostsetup::refresh();
+
             if let Err(e) = bridge::start(app.handle().clone()) {
                 eprintln!("Browser-Connection cannot be launched: {e}");
             }
@@ -119,6 +123,10 @@ fn main() {
             commands::touch_activity,
             commands::answer_browser_approval,
             commands::auto_type,
+            commands::app_version,
+            commands::check_update,
+            commands::install_update,
+            commands::setup_browser,
         ])
         .run(tauri::generate_context!())
         .expect("Error while starting the App");
