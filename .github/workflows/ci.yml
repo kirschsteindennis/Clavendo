@@ -1,0 +1,173 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  LINUX_DEPS: >-
+    libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev
+    libayatana-appindicator3-dev librsvg2-dev patchelf
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
+      
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run tests
+        run: cargo test --workspace
+
+
+  prepare:
+    needs: test
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check that tag matches the app version
+        if: github.ref_type == 'tag'
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          CONF=$(jq -r .version app/src-tauri/tauri.conf.json)
+          CARGO=$(grep -m1 '^version' app/src-tauri/Cargo.toml | cut -d '"' -f2)
+          if [ "$TAG" != "$CONF" ] || [ "$TAG" != "$CARGO" ]; then
+            echo "::error::Tag ($TAG), tauri.conf.json ($CONF) and Cargo.toml ($CARGO) must have the same version."
+            exit 1
+          fi
+
+      - name: Create draft release
+        id: release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ID=$(gh api -X POST "repos/${{ github.repository }}/releases" \
+            -f tag_name="$GITHUB_REF_NAME" \
+            -f name="Clavendo $GITHUB_REF_NAME" \
+            -F draft=true \
+            -F generate_release_notes=true \
+            --jq .id)
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    if: github.actor != 'dependabot[bot]'
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-latest
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2.0" --locked
+
+      # Tauri expects sidecars under the name <name>-<target-triple>[.exe]
+      - name: Build browser-host sidecars
+        shell: bash
+        run: |
+          cargo build -p browser-host --release --target ${{ matrix.target }}
+          EXT=""
+          if [ "${{ runner.os }}" = "Windows" ]; then EXT=".exe"; fi
+          mkdir -p app/src-tauri/binaries
+          cp "target/${{ matrix.target }}/release/browser-host$EXT" \
+             "app/src-tauri/binaries/browser-host-${{ matrix.target }}$EXT"
+
+      - name: Build installers (and upload them on tags)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: app
+          tauriScript: cargo tauri
+          args: --config src-tauri/tauri.bundle.conf.json --target ${{ matrix.target }}
+          # Empty (= only build) at branches, set by tags
+          releaseId: ${{ needs.prepare.outputs.release_id }}
+
+  extension:
+    needs: prepare
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Zip the browser extension
+        run: |
+          NAME="clavendo-browser-extension-${GITHUB_REF_NAME}.zip"
+          (cd browser-extension && zip -r "../$NAME" . -x "*.pem")
+          echo "ZIP_NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST \
+            "https://uploads.github.com/repos/${{ github.repository }}/releases/${{ needs.prepare.outputs.release_id }}/assets?name=$ZIP_NAME" \
+            -H "Content-Type: application/zip" \
+            --input "$ZIP_NAME"
+
+  publish:
+    needs: [prepare, build, extension]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PATCH \
+            "repos/${{ github.repository }}/releases/${{ needs.prepare.outputs.release_id }}" \
+            -F draft=false -F make_latest=true

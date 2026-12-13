@@ -1,0 +1,13 @@
+[package]
+name = "app-settings"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+directories = "6.0.0"
+serde = { version = "1", features = ["derive"] }
+toml = "1.2"
+thiserror = "2.0.21"
+
+[dev-dependencies]
+tempfile = "3"

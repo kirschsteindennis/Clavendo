@@ -1,0 +1,6 @@
+{
+    "identifier": "default",
+    "description": "Permissions of the Main Window",
+    "windows": ["main"],
+    "permissions": ["core:default", "dialog:allow-open"]
+}
