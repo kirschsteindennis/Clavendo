@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "Clavendo",
-    "version": "0.1.0",
+    "version": "0.0.1",
     "description": "Fills out access data from the Clavendo-Desktop-App.",
     "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2exWZqrI+vAEFVq9jn+3l9scVsP+HWEY3r8eeR3MtvoG1fUGwjfLxEqwIOIk6dQng1lkK2dKAv6RRE+C5X7Aoj5JIxq1xSaGjkH+QtMnQwbcWziZidmDRp650JMr0efrEIiS0TI+7DUT2pnFq7hSYs7v1WjbRvEh9Bkt/D1sAomuFncDwTgnVugY96SAZriDYzSKIL66rKUCVWbtSrFqDZU3vCiUsFGpVWEPFqDZSAkDQnDOlpucMgvRTzZj6HsfECfhquCjfqOLPnOIzm/FfetRego8ukWgZkgyN5gcDMwUbW62EyZlbDQjrlZIEqWp35vUacHym+ILdG9D/hZAAwIDAQAB",
     "permissions": ["nativeMessaging", "activeTab", "scripting"],
