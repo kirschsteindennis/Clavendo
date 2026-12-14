@@ -3,7 +3,6 @@ use chacha20poly1305::{
     aead::{Aead, KeyInit, Payload},
     XChaCha20Poly1305, XNonce,
 };
-use rand::{rngs::OsRng, RngCore};
 use zeroize::Zeroizing;
 
 use crate::error::{Result, VaultError};
@@ -34,7 +33,7 @@ impl Default for KdfParams {
 /// Cryptografic secure random bits from the os
 pub fn random_bytes<const N: usize>() -> [u8; N] {
     let mut buf = [0u8; N];
-    OsRng.fill_bytes(&mut buf);
+    getrandom::fill(&mut buf).expect("operating system random number generator failed");
     buf
 }
 
@@ -65,8 +64,9 @@ pub fn encrypt(
 ) -> Result<Vec<u8>> {
     let cipher = XChaCha20Poly1305::new_from_slice(key)
         .map_err(|e| VaultError::Crypto(e.to_string()))?;
+    let nonce = XNonce::from(*nonce);
     cipher
-        .encrypt(XNonce::from_slice(nonce), Payload { msg: plaintext, aad })
+        .encrypt(&nonce, Payload { msg: plaintext, aad })
         .map_err(|_| VaultError::Crypto("Encryption failed".into()))
 }
 
@@ -79,7 +79,8 @@ pub fn decrypt(
 ) -> Result<Vec<u8>> {
     let cipher = XChaCha20Poly1305::new_from_slice(key)
         .map_err(|e| VaultError::Crypto(e.to_string()))?;
+    let nonce = XNonce::from(*nonce);
     cipher
-        .decrypt(XNonce::from_slice(nonce), Payload { msg: ciphertext, aad })
+        .decrypt(&nonce, Payload { msg: ciphertext, aad })
         .map_err(|_| VaultError::DecryptionFailed)
 }
