@@ -1,4 +1,4 @@
-use rand::{rngs::OsRng, seq::SliceRandom};
+use rand::seq::{IndexedRandom, SliceRandom};
 
 use crate::error::{Result, VaultError};
 
@@ -60,7 +60,7 @@ pub fn generate(opts: &PasswordOptions) -> Result<String> {
         return Err(VaultError::InvalidOptions("Invalid Password length"));
     }
 
-    let mut rng = OsRng;
+    let mut rng = rand::rng();
     let mut result: Vec<char> = Vec::with_capacity(opts.length);
 
     // For each chosen class at least one character is guranteed
